@@ -8,10 +8,16 @@
 #include <string.h>
 #include <zephyr/kernel.h>
 #include <zephyr/settings/settings.h>
-#include <zmk/event_manager.h>
-#include <zmk/events/keycode_state_changed.h>
 
 #include "eyelash_art.h"
+
+/* キー入力のイベントは、キーマップを持つ側（左手、または分割でないとき）にしか、組み込まれていない */
+#define HM_PLAYBACK (!IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL))
+
+#if HM_PLAYBACK
+#include <zmk/event_manager.h>
+#include <zmk/events/keycode_state_changed.h>
+#endif
 
 #define HM_TRIGGER_PAGE 0x0C
 #define HM_TRIGGER_ID 0x0FFF
@@ -19,6 +25,7 @@
 #define HM_MAX_HELD 8
 
 static struct art_hm hm; /* 保存してある内容 */
+#if HM_PLAYBACK
 static bool playing;
 static uint8_t idx;
 static uint32_t held[HM_MAX_HELD];
@@ -101,6 +108,7 @@ static int hm_listener(const zmk_event_t *eh) {
 
 ZMK_LISTENER(eyelash_hm, hm_listener);
 ZMK_SUBSCRIPTION(eyelash_hm, zmk_keycode_state_changed);
+#endif /* HM_PLAYBACK */
 
 const struct art_hm *eyelash_hm(void) { return &hm; }
 
@@ -122,6 +130,9 @@ static int check(const struct art_hm *m) {
 }
 
 int eyelash_hm_set(const struct art_hm *m) {
+#if !HM_PLAYBACK
+    return -ENOTSUP; /* 右手は、キーマップを持たないので、再生できない */
+#endif
     int r = check(m);
     if (r) {
         return r;

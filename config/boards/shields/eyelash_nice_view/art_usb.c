@@ -242,7 +242,7 @@ static void handle(uint8_t cmd, const uint8_t *p, uint16_t n) {
         nm.count = p[0];
         memcpy(nm.steps, p + 1, (size_t)p[0] * sizeof(struct art_hm_step));
         int r = eyelash_hm_set(&nm);
-        ack(cmd, r == 0 ? ST_OK : (r == -EINVAL ? ST_BAD_ARGS : ST_FLASH));
+        ack(cmd, r == 0 ? ST_OK : ((r == -EINVAL || r == -ENOTSUP) ? ST_BAD_ARGS : ST_FLASH));
         break;
     }
     case 'Q': { /* 無線の接続の記録を読む → 'b' */
