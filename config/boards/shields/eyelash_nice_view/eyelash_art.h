@@ -2,6 +2,7 @@
 #pragma once
 
 #include <lvgl.h>
+#include <zephyr/settings/settings.h>
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -41,6 +42,22 @@ const struct art_header *eyelash_art_header(void);
 const uint16_t *eyelash_art_durations(void);
 /* フラッシュ上の画像領域の先頭アドレス（メモリマップ） */
 uint32_t eyelash_art_flash_addr(void);
+
+/* ハード内マクロ（hw_macro.c）: 1つだけ。手順は 6 バイト */
+#define ART_HM_MAX 40
+enum { ART_HM_TAP = 1, ART_HM_DOWN = 2, ART_HM_UP = 3, ART_HM_WAIT = 4 };
+struct art_hm_step {
+    uint8_t type;
+    uint8_t rsv;
+    uint32_t val; /* キーの値（ZMK のキー入力と同じ）、または待つミリ秒 */
+} __packed;
+struct art_hm {
+    uint8_t count;
+    struct art_hm_step steps[ART_HM_MAX];
+} __packed;
+const struct art_hm *eyelash_hm(void);
+int eyelash_hm_set(const struct art_hm *m);
+int eyelash_hm_load(size_t len, settings_read_cb read_cb, void *cb_arg);
 
 /* 無線の接続の記録（ble_log.c）: 16 バイトの記録 */
 struct art_ble_ev {

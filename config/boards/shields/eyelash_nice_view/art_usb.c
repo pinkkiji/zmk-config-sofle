@@ -3,7 +3,7 @@
  * フレーム: 'E' 'S' cmd len(2,LE) payload crc16(2,LE)
  *   crc16 は cmd..payload が対象。CCITT 0x1021、初期値 0xFFFF、MSB先頭
  * 応答は cmd='a' payload=[元のcmd, 状態]。ping は cmd='p'。
- * コマンド: P=ping B=開始 D=データ E=確定 G=読み出し Y/Z=設定の読み書き Q=無線の記録 C=消去 L=描画の記録 R=ブートローダーへ再起動
+ * コマンド: P=ping B=開始 D=データ E=確定 G=読み出し Y/Z=設定の読み書き Q=無線の記録 H/J=ハード内マクロの読み書き C=消去 L=描画の記録 R=ブートローダーへ再起動
  * SPDX-License-Identifier: MIT
  */
 #include <string.h>
@@ -221,6 +221,28 @@ static void handle(uint8_t cmd, const uint8_t *p, uint16_t n) {
             break;
         }
         send('g', gbuf, len);
+        break;
+    }
+    case 'H': { /* ハード内マクロを読む → 'h' = [件数, 最大件数, 手順 x 件数] */
+        const struct art_hm *m = eyelash_hm();
+        static uint8_t hb[2 + ART_HM_MAX * sizeof(struct art_hm_step)];
+        hb[0] = m->count;
+        hb[1] = ART_HM_MAX;
+        memcpy(hb + 2, m->steps, (size_t)m->count * sizeof(struct art_hm_step));
+        send('h', hb, (uint16_t)(2 + (size_t)m->count * sizeof(struct art_hm_step)));
+        break;
+    }
+    case 'J': { /* ハード内マクロを書く = [件数, 手順 x 件数]。件数 0 で消す */
+        if (n < 1 || n != 1 + (size_t)p[0] * sizeof(struct art_hm_step) || p[0] > ART_HM_MAX) {
+            ack(cmd, ST_BAD_ARGS);
+            break;
+        }
+        struct art_hm nm;
+        memset(&nm, 0, sizeof(nm));
+        nm.count = p[0];
+        memcpy(nm.steps, p + 1, (size_t)p[0] * sizeof(struct art_hm_step));
+        int r = eyelash_hm_set(&nm);
+        ack(cmd, r == 0 ? ST_OK : (r == -EINVAL ? ST_BAD_ARGS : ST_FLASH));
         break;
     }
     case 'Q': { /* 無線の接続の記録を読む → 'b' */

@@ -74,6 +74,9 @@ int eyelash_cfg_set(const struct art_cfg *c) {
 }
 
 static int cfg_set(const char *name, size_t len, settings_read_cb read_cb, void *cb_arg) {
+    if (strcmp(name, "hm") == 0) {
+        return eyelash_hm_load(len, read_cb, cb_arg);
+    }
     if (strcmp(name, "cfg") != 0 || len != sizeof(cur)) {
         return -ENOENT;
     }
