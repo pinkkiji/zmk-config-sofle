@@ -2,6 +2,7 @@
  * ハード内マクロ（1つ）。キーの並びと待ち時間を、キーボードの中に保存して、目印のキーが押されたら、再生する。
  *   目印: コンシューマーページ(0x0C)の使用ID 0xFFF（ふつうのソフトは使わない）。アプリで、好きなキーに割り当てる。
  *   手順の種類: 1=押して離す 2=押したまま 3=離す 4=待つ(ミリ秒)。キーの値は、ZMK のキー入力と同じ（修飾キーは上位8ビット）
+ *   速さ: 先頭の手順の rsv が、キーを押している時間と次までの間隔(ミリ秒)。0 は既定の 5
  *   保存: Zephyr settings の "eyelash/hm"。通信（art_usb.c）: 'H'=読む → 'h'、'J'=書く
  * SPDX-License-Identifier: MIT
  */
@@ -38,6 +39,15 @@ static void emit(uint32_t val, bool pressed) { raise_zmk_keycode_state_changed_f
 static void hm_cb(struct k_work *work);
 static K_WORK_DELAYABLE_DEFINE(hm_work, hm_cb);
 
+/* キーを押している時間と、次の手順までの間隔（ミリ秒） */
+static uint32_t gap_ms(void) {
+    uint32_t g = hm.count ? hm.steps[0].rsv : 0;
+    if (g == 0) {
+        g = 5;
+    }
+    return g > 100 ? 100 : g;
+}
+
 static void finish(void) {
     /* 押したままのキーが残っていたら、最後に、離す */
     while (nheld > 0) {
@@ -50,7 +60,7 @@ static void hm_cb(struct k_work *work) {
     if (tap_pending) {
         emit(tap_val, false);
         tap_pending = false;
-        k_work_schedule(&hm_work, K_MSEC(10));
+        k_work_schedule(&hm_work, K_MSEC(gap_ms()));
         return;
     }
     if (idx >= hm.count) {
@@ -63,14 +73,14 @@ static void hm_cb(struct k_work *work) {
         emit(s->val, true);
         tap_val = s->val;
         tap_pending = true;
-        k_work_schedule(&hm_work, K_MSEC(15));
+        k_work_schedule(&hm_work, K_MSEC(gap_ms()));
         break;
     case ART_HM_DOWN:
         emit(s->val, true);
         if (nheld < HM_MAX_HELD) {
             held[nheld++] = s->val;
         }
-        k_work_schedule(&hm_work, K_MSEC(10));
+        k_work_schedule(&hm_work, K_MSEC(gap_ms()));
         break;
     case ART_HM_UP:
         emit(s->val, false);
@@ -81,7 +91,7 @@ static void hm_cb(struct k_work *work) {
                 break;
             }
         }
-        k_work_schedule(&hm_work, K_MSEC(10));
+        k_work_schedule(&hm_work, K_MSEC(gap_ms()));
         break;
     case ART_HM_WAIT:
         k_work_schedule(&hm_work, K_MSEC(s->val > 60000 ? 60000 : s->val));
