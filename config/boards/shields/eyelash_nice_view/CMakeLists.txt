@@ -21,3 +21,6 @@ if(CONFIG_ZMK_DISPLAY AND CONFIG_EYELASH_NV_WIDGET_STATUS)
   endif()
   zephyr_library_sources(widgets/custom_art.c)
 endif()
+
+# クリップ貼り付け: Studio の通信路（app の include）を使うので、app に足す。右手では、中身が空になる
+target_sources(app PRIVATE clip_text.c)
